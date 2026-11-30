@@ -7,8 +7,7 @@
 //   into the unread dot on the bunny; clicking the dot re-opens it.
 // - While the input bar / chat panel is open (the user is engaged) the
 //   bubble never auto-collapses.
-// - 面板开着时到达的消息只在面板历史里出场；收起面板后气泡接力，
-//   把队列里的消息接着放完（见 setSuppressed(false)）。
+// - 面板打开时暂停气泡并清空待展示队列；收起时从聊天历史恢复最新回复。
 // - × dismisses: counts as read; queued messages still rise one by one.
 const HOLD_MS = 6000;      // advance to the next queued bubble after this hold
 // No interaction -> collapse to the unread dot. The clock starts once the
@@ -61,12 +60,8 @@ export class Bubble {
   // —— queue & visibility ————————————————————————————————————————————
   // Queue entries are { text, attachments } — speak 可只发文件不发文字。
   say(text, attachments = []) {
+    if (this.suppressed) return;
     this.queue.push({ text, attachments });
-    if (this.suppressed) {
-      // 面板开着：消息只进面板历史，气泡不出场；收起面板时
-      // setSuppressed(false) 会把队列里的消息接着放成气泡。
-      return;
-    }
     if (this.typing || this.streaming) return;
     if (!this.visible) {
       this.next();
@@ -99,18 +94,8 @@ export class Bubble {
   setSuppressed(on) {
     this.suppressed = on;
     if (on) {
-      if (this.visible) this.hide();
-      return;
-    }
-    // 面板收起：气泡接力。队列里有面板期间到达的消息就接着放；
-    // 当前气泡还在停留的话安排换场，别让排队消息干等。
-    if (!this.visible) {
-      if (this.queue.length > 0) this.next();
-    } else if (this.queue.length > 0 && !this.holdTimer) {
-      this.holdTimer = setTimeout(() => {
-        this.hide();
-        this.next();
-      }, HOLD_MS);
+      this.queue.length = 0;
+      this.hide();
     }
   }
 
@@ -176,6 +161,7 @@ export class Bubble {
     this.typing = false;
     this.streaming = false;
     clearTimeout(this.holdTimer);
+    this.holdTimer = null;
     clearTimeout(this.unseenTimer);
     this.unseenTimer = null;
   }

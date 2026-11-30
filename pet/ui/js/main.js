@@ -136,7 +136,8 @@ async function main() {
     scrollToBottom();
     newMessageNotice.hide();
   };
-  const togglePanel = (open = panelOpen()) => {
+  const togglePanel = (open) => {
+    if (open === panelOpen()) return;
     panel.classList.toggle("hidden", !open);
     document.body.classList.toggle("chat-open", open);
     if (open) {
@@ -150,6 +151,11 @@ async function main() {
       renderTranscript();
       panelInput.focus();
       bubble.engage();
+    } else if (liveText) {
+      bubble.stream(liveText);
+    } else {
+      const latestReply = transcript.findLast((item) => item.role !== "user");
+      if (latestReply) bubble.say(latestReply.text, latestReply.attachments);
     }
   };
   bubble.onPanel = () => togglePanel(true);
@@ -306,7 +312,7 @@ async function main() {
       input.blur();
     }
   };
-  // 面板 → 输入条：收起面板（气泡接力续放队列里的消息）再唤出输入条。
+  // 面板 → 输入条：收起面板并显示最新回复，再唤出输入条。
   document.getElementById("panel-to-input").addEventListener("click", () => {
     togglePanel(false);
     toggleInput(true);
