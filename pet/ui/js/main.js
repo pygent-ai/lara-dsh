@@ -17,7 +17,7 @@ async function main() {
   const activity = createPetActivity((state) => pet.setState(state));
   // 逐像素点击穿透的页面侧判定；必须在 Pet 之后安装，让画布上下文带上
   // willReadFrequently（hit_test.js 每次命中要读一个像素）。
-  installHitTest(invoke);
+  const hitsPet = installHitTest(invoke);
 
   const bar = document.getElementById("input-bar");
   const input = document.getElementById("chat-input");
@@ -323,9 +323,32 @@ async function main() {
   bindComposer(input, sendText, () => toggleInput(false));
   input.addEventListener("input", () => bubble.engage());
 
-  // Drag the bunny; right-click menu: settings / quit (tray covers quit too).
-  petEl.addEventListener("mousedown", (e) => {
-    if (e.button === 0) getCurrentWindow().startDragging();
+  // 左键单击唤醒输入，按住并移动超过阈值后交给系统拖动窗口。
+  const dragThresholdPx = 5;
+  let petPress = null;
+  const movedForDrag = (e) =>
+    Math.hypot(e.clientX - petPress.x, e.clientY - petPress.y) >= dragThresholdPx;
+  petEl.addEventListener("pointerdown", (e) => {
+    if (!e.isPrimary || e.button !== 0 || !hitsPet(e.clientX, e.clientY)) return;
+    petPress = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    petEl.setPointerCapture(e.pointerId);
+  });
+  petEl.addEventListener("pointermove", (e) => {
+    if (petPress?.id !== e.pointerId || !(e.buttons & 1) || !movedForDrag(e)) return;
+    petPress = null;
+    petEl.releasePointerCapture(e.pointerId);
+    getCurrentWindow().startDragging().catch(console.error);
+  });
+  petEl.addEventListener("pointerup", (e) => {
+    if (petPress?.id !== e.pointerId) return;
+    const clickedPet = e.button === 0 && !movedForDrag(e) && hitsPet(e.clientX, e.clientY);
+    petPress = null;
+    if (!clickedPet) return;
+    if (panelOpen()) panelInput.focus();
+    else toggleInput(true);
+  });
+  petEl.addEventListener("lostpointercapture", (e) => {
+    if (petPress?.id === e.pointerId) petPress = null;
   });
   petEl.addEventListener("contextmenu", (e) => {
     e.preventDefault();

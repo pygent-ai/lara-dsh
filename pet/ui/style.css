@@ -28,7 +28,7 @@ body {
   width: 192px;
   height: 192px;
   image-rendering: pixelated;
-  cursor: grab;
+  cursor: url("./chat-cursor.png") 4 20, pointer;
   transition: left 0.2s ease, width 0.15s ease, height 0.15s ease;
 }
 

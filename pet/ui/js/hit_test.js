@@ -54,4 +54,6 @@ export function installHitTest(invoke) {
   window.addEventListener("mousemove", (e) => {
     report(e.clientX, e.clientY, solidAt(e.clientX, e.clientY), true);
   });
+
+  return (x, y) => document.elementFromPoint(x, y) === petCanvas && petPixelSolid(x, y);
 }
