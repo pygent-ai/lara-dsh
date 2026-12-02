@@ -186,6 +186,62 @@ def test_turn_startup_failure_is_reported_not_swallowed(capsys) -> None:
     assert session._active_turn is None
 
 
+class _ToastTurn:
+    """A turn whose stream replays canned model-layer events."""
+
+    status = "running"
+    execution_handle = object()
+    run_ref = None
+
+    def __init__(self, events: list[Any]) -> None:
+        self._events = events
+
+    async def wait_ready(self) -> None:
+        return None
+
+    def subscribe(self) -> Any:
+        events = self._events
+
+        class _Stream:
+            def __aiter__(self) -> Any:
+                async def _gen() -> Any:
+                    for event in events:
+                        yield event
+
+                return _gen()
+
+            async def __aenter__(self) -> Any:
+                return self
+
+            async def __aexit__(self, *exc: Any) -> bool:
+                return False
+
+        return _Stream()
+
+
+def test_committed_tool_calls_surface_as_toast_events(capsys) -> None:
+    """Each model.tool_call.completed becomes one tool_call event and each
+    model.started a tools_done boundary; speak is excluded (its text previews
+    via speak_delta instead)."""
+    session, _ = _session(None)
+    turn = _ToastTurn([
+        SimpleNamespace(kind="model.started", data={"model_group": "dsh"}),
+        SimpleNamespace(kind="model.tool_call.completed", data={"index": 0, "name": "read"}),
+        SimpleNamespace(kind="model.tool_call.started", data={"index": 1, "name": "speak"}),
+        SimpleNamespace(
+            kind="model.tool_call.delta", data={"index": 1, "arguments_delta": '{"text": "hi"'},
+        ),
+        SimpleNamespace(kind="model.tool_call.completed", data={"index": 1, "name": "speak"}),
+    ])
+    asyncio.run(session._stream_turn(turn, "turn-x"))
+    events = [json.loads(l) for l in capsys.readouterr().out.splitlines() if l.strip()]
+    assert events == [
+        {"type": "tools_done"},
+        {"type": "tool_call", "name": "read"},
+        {"type": "speak_delta", "text": "hi", "turn_id": "turn-x"},
+    ]
+
+
 def test_pet_speak_channel_delivers_native_payload(capsys) -> None:
     """The 0.6.3 native deliver(text, attachments) reaches the pet as one speak event."""
     from pathlib import Path
@@ -449,3 +505,31 @@ def test_fork_effort_none_degrades_without_disable_support() -> None:
         )
     )
     assert body.to_dict()["output_config"] == {"effort": "low"}
+
+
+async def test_serve_replays_pending_deliveries_after_ready(
+    monkeypatch: Any, capsys: Any
+) -> None:
+    """Startup replay: stuck deliveries must not wait for the next user message."""
+    import io
+    import sys
+    from pathlib import Path
+
+    session = SimpleNamespace(
+        session_id="pygent.v1-says",
+        workspace=Path("."),
+        config=object(),
+        manager=SimpleNamespace(),
+    )
+    calls: list[tuple[Any, Any]] = []
+
+    class _Host:
+        async def recover_pending_messages(self, *, config: Any, manager: Any) -> None:
+            calls.append((config, manager))
+
+    monkeypatch.setattr(sys, "stdin", io.StringIO(""))  # EOF right away: serve returns
+    await sidecar.PetSession._serve(session, _Host(), None)
+
+    assert calls and calls[0][0] is session.config and calls[0][1] is session.manager
+    events = [json.loads(line) for line in capsys.readouterr().out.strip().splitlines()]
+    assert events[0]["type"] == "ready"

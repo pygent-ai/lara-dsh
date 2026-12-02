@@ -8,6 +8,9 @@ Protocol (JSON lines over stdio):
   out: {"type": "ready", "session_id": ..., "workspace": ...}
        {"type": "turn_started", "turn_id": ...}
        {"type": "speak", "text": ..., "attachments": [...]}
+       {"type": "tool_call", "name": ...}   (a tool call the model committed;
+                 speak excluded — it previews via speak_delta instead)
+       {"type": "tools_done"}   (the previous tool batch finished executing)
        {"type": "turn_finished", "turn_id": ..., "status": ..., "error": ...}
        {"type": "error", "msg": ..., "fatal": bool}   (fatal: the session is gone —
                  bootstrap failure; delivery/request glitches are transient)
@@ -467,6 +470,14 @@ class PetSession:
             "dsh_port": None if dsh is None else dsh.port,
             "dsh_working": dsh is not None and dsh.working,
         })
+        # pygent only spins up its delivery-recovery loop on the first incoming
+        # message, so deliveries stuck by a restart would wait for the next
+        # thing the user types. Ask for them explicitly: pending messages the
+        # pet never answered replay right after ready, unprompted.
+        try:
+            await host.recover_pending_messages(config=self.config, manager=self.manager)
+        except Exception as exc:  # replay must never block the pet from serving
+            log(f"pending-delivery replay failed: {exc!r}")
         loop = asyncio.get_running_loop()
         while True:
             raw = await loop.run_in_executor(None, sys.stdin.readline)
@@ -573,7 +584,21 @@ class PetSession:
                     # The final text arrives through PetSpeakChannel, which
                     # also covers turns this watcher never sees.
                     continue
-                for suffix in speak_bridge.feed(event.kind, plain_object(event.data)):
+                data = plain_object(event.data)
+                if event.kind == "model.started":
+                    # Step boundary: the ReAct loop re-calls the model only
+                    # after appending the previous batch's tool results, so
+                    # this is where the UI can mark its pending work chips
+                    # as finished. Fires with no tools pending too; the UI
+                    # treats that as a no-op.
+                    out({"type": "tools_done"})
+                elif event.kind == "model.tool_call.completed":
+                    # The work toast in the UI: one chip per committed tool
+                    # call. speak is the talking channel, not work.
+                    name = data.get("name")
+                    if isinstance(name, str) and name and name != "speak":
+                        out({"type": "tool_call", "name": name})
+                for suffix in speak_bridge.feed(event.kind, data):
                     out({"type": "speak_delta", "text": suffix, "turn_id": turn_id})
 
 
