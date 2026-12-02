@@ -1,6 +1,6 @@
 {
   "name": "lara-dsh-session-control",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Lara's control plane inside a DeepSeek Harness (dsh) runtime: attach to the dsh you already run, prompt and create sessions, follow session events, relay approvals and user questions to Lara over a loopback JSON-RPC channel, and launch the desktop pet alongside this dsh.",
   "type": "module",
   "main": "index.js",
