@@ -3,6 +3,8 @@
 //   { type: "dsh_activity", working }
 //   { type: "speak", text, attachments }   (final, complete speak delivery)
 //   { type: "speak_delta", text, turnId }
+//   { type: "tool_call", name }            (one committed tool call, no speak)
+//   { type: "tools_done" }                 (the previous tool batch finished)
 //   { type: "turn_finished", turnId }
 // plus transport-lifecycle events: sidecar_ready / sidecar_error.
 export class SidecarTransport {
@@ -20,6 +22,12 @@ export class SidecarTransport {
         break;
       case "turn_started":
         this.onEvent({ type: "turn_started", turnId: event.turn_id });
+        break;
+      case "tool_call":
+        this.onEvent({ type: "tool_call", name: String(event.name || "") });
+        break;
+      case "tools_done":
+        this.onEvent({ type: "tools_done" });
         break;
       case "speak":
         this.onEvent({
@@ -74,6 +82,12 @@ export class MockAgent {
   send(text) {
     const turnId = ++this.nextTurn;
     this.emit({ type: "turn_started", turnId });
+    // The mock has no real tool stream; fake a few calls so the work toasts
+    // stay demonstrable in fallback mode.
+    ["read", "bash", "edit"].forEach((name, i) =>
+      setTimeout(() => this.emit({ type: "tool_call", name }), 300 + i * 450),
+    );
+    setTimeout(() => this.emit({ type: "tools_done" }), 1800);
     setTimeout(
       () => this.emit({ type: "speak", text: `收到：「${text}」`, attachments: [] }),
       700,

@@ -5,9 +5,11 @@ import { Bubble } from "./bubble.js";
 import { MockAgent, SidecarTransport } from "./agent.js";
 import { installHitTest } from "./hit_test.js";
 import { installNewMessageIndicator, installUnreadMessageEntry } from "./chat_ui.mjs";
+import { createToolToasts } from "./tool_toasts.mjs";
+import { createWindowFitter } from "./window_fit.mjs";
 
 const { listen } = window.__TAURI__.event;
-const { getCurrentWindow } = window.__TAURI__.window;
+const { getCurrentWindow, PhysicalSize, PhysicalPosition } = window.__TAURI__.window;
 const { invoke } = window.__TAURI__.core;
 
 async function main() {
@@ -21,6 +23,7 @@ async function main() {
 
   const bar = document.getElementById("input-bar");
   const input = document.getElementById("chat-input");
+  const stackEl = document.getElementById("conversation-stack");
   const pendingMessage = document.getElementById("pending-message");
   const pendingMessageText = document.getElementById("pending-message-text");
   const inputOpen = () => !bar.classList.contains("hidden");
@@ -28,6 +31,23 @@ async function main() {
     pendingMessage.classList.add("hidden");
     pendingMessageText.textContent = "";
   };
+
+  // 窗口随气泡内容向上长高（底边不动，兔兔原地）；气泡收起后缩回用户
+  // 尺寸。measureNeededCss 在面板打开时返回 null，自动逻辑不插手。
+  // 栈的 bottom 偏移从样式表读，别在这里硬抄第二份。
+  const stackBottom = parseFloat(getComputedStyle(stackEl).bottom);
+  const TOP_MARGIN_CSS = 8; // 长高后内容顶端留的呼吸空隙
+  const fitter = createWindowFitter({
+    win: getCurrentWindow(),
+    PhysicalSize,
+    PhysicalPosition,
+    measureNeededCss: () => {
+      if (panelOpen()) return null;
+      return Math.ceil(stackEl.getBoundingClientRect().height) + stackBottom + TOP_MARGIN_CSS;
+    },
+    canShrink: () => !bubble.visible && !panelOpen(),
+  });
+  fitter.captureUserSize();
 
   const bubble = new Bubble(
     document.getElementById("bubble"),
@@ -37,7 +57,11 @@ async function main() {
     document.getElementById("bubble-panel"),
     document.getElementById("unread-dot"),
     {
-      onReveal: activity.showReply,
+      onReveal: () => {
+        activity.showReply();
+        fitter.scheduleFit();
+      },
+      onHidden: () => fitter.scheduleShrink(),
     },
   );
 
@@ -153,9 +177,11 @@ async function main() {
       bubble.engage();
     } else if (liveText) {
       bubble.stream(liveText);
+      fitter.scheduleFit();
     } else {
       const latestReply = transcript.findLast((item) => item.role !== "user");
       if (latestReply) bubble.say(latestReply.text, latestReply.attachments);
+      else fitter.scheduleShrink();
     }
   };
   bubble.onPanel = () => togglePanel(true);
@@ -176,6 +202,7 @@ async function main() {
       if (!activity.streaming && bubble.visible) bubble.skip();
       pendingMessageText.textContent = text;
       pendingMessage.classList.remove("hidden");
+      fitter.scheduleFit();
     }
     appendTranscript({ role: "user", text });
     bubble.engage();
@@ -223,6 +250,9 @@ async function main() {
   // realtime session; if it fails to come up, fall back to the mock so the
   // pet stays demonstrable.
   let fellBack = false;
+  // 干活冒泡：兔兔身上每个后台工具调用冒一个「name +1」。面板打开时兔兔
+  // 缩到左下角，样式表把冒泡挪过去跟着它，不停发。
+  const toolToasts = createToolToasts(document.getElementById("tool-toasts"));
   const handleAgentEvent = (event) => {
     switch (event.type) {
       case "sidecar_ready":
@@ -232,6 +262,12 @@ async function main() {
       case "turn_started":
         activity.startTurn(event.turnId);
         showTyping();
+        break;
+      case "tool_call":
+        toolToasts.call(event.name);
+        break;
+      case "tools_done":
+        toolToasts.settle();
         break;
       case "speak":
         clearPendingMessage();
@@ -249,11 +285,13 @@ async function main() {
         clearPendingMessage();
         bubble.stream(event.text);
         appendDelta(event.text);
+        fitter.scheduleFit();
         activity.streamReply(event.turnId);
         break;
       case "turn_finished": {
         const wasStreaming = activity.streaming;
         activity.finishTurn(event.turnId);
+        toolToasts.settle(); // a turn that ends without a next model step
         if (!activity.streaming && (liveText || !activity.hasTurns)) removeLive();
         if (event.error) {
           clearPendingMessage();
@@ -273,6 +311,7 @@ async function main() {
           fellBack = true;
           transport = mock;
           activity.reset();
+          toolToasts.settle();
           const notice = `sidecar 不可用（${event.msg}），暂时进入演示模式。`;
           bubble.say(notice);
           appendTranscript({ role: "assistant error", text: notice });

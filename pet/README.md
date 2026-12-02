@@ -19,9 +19,13 @@ lara agent 的桌宠形态前端：Tauri 2 壳 + 像素兔皮肤 + 全局三击 
 - **全局三击 Shift**：`src-tauri/src/hook.rs` 低级键盘钩子，从第一击起 800ms
   窗口内三击触发；序列中的第二、三次 keydown 会被吞掉，IDE 的双击 Shift
   快捷键不会误触。触发后经 `pet://triple-shift` 事件送到前端切换输入条。
-- **气泡**：`ui/js/bubble.js`。FIFO 队列逐条冒泡，打字机逐字显示；打完若队列里
-  还有下一条，停留 6s 后自动顶上；最后一条常驻，直到点 × 或被 × 跳过。
-  未读红点/聊天面板切换在 M2 后半。
+- **气泡**：`ui/js/bubble.js`。FIFO 队列逐条冒泡；`speak_delta` 流式追加、
+  `speak` 全文确认，打完若队列里还有下一条，停留 6s 后自动顶上；最后一条
+  常驻，直到点 × 或超时折叠成未读红点。
+- **气泡不滚动**：气泡高度随内容生长（`style.css` 不设 `max-height`、文字
+  容器不 `overflow-y`），窗口装不下时由 `ui/js/window_fit.mjs` 把窗口向上
+  长高（底边钉住，兔兔原地不动），气泡收起后缩回用户设定的尺寸；超过
+  屏幕高度的开头部分裁在窗口上边缘，完整内容看聊天面板。
 - **sidecar**：`src/lara_pet/sidecar.py`，随 lara wheel 安装为 `lara-pet-sidecar`
   命令；Tauri 壳按 `LARA_PET_SIDECAR` → `PATH` 上的 `lara-pet-sidecar` → 仓库
   `.venv/Scripts/lara-pet-sidecar.exe` 的顺序找到它并 spawn。持有内核唯一的
@@ -29,7 +33,7 @@ lara agent 的桌宠形态前端：Tauri 2 壳 + 像素兔皮肤 + 全局三击 
   开启 realtime interaction、关闭无人值守没人点的审批弹窗；每条用户消息经
   `host.turns.submit` 提交 turn，`lara.realtime.speak` 事件经 Rust 中继到
   前端。协议：JSONL over stdio（`send` 进，`ready/turn_started/speak/
-  speak_delta/turn_finished/error` 出）。模型与凭据沿用用户
+  speak_delta/tool_call/turn_finished/error` 出）。模型与凭据沿用用户
   `<dsh home>/lara/config.yaml` 与 keyring；workspace 默认 `<dsh home>/lara/pet`
   （`LARA_PET_WORKSPACE` 可覆盖）。sidecar 起不来时前端自动回退 mock。
 - **dsh 系统 agent**：sidecar 启动时内嵌一个 `lara_shell.dsh_daemon.DshDaemon`，
@@ -63,6 +67,14 @@ lara agent 的桌宠形态前端：Tauri 2 壳 + 像素兔皮肤 + 全局三击 
   `model.tool_call.delta` 里的 speak 参数增量解码成文本后缀；桥放在 sidecar
   消费端（pygent 对模型层 emit 的 kind 有白名单），以 `speak_delta` 事件送
   前端实时上屏，最终 `speak` 事件为准收尾。
+- **干活冒泡**：兔兔工作时每个后台工具调用冒一个小字 chip：工具执行期间
+  停在兔兔身上转小圈圈（只显示工具名），批次执行完（下一个模型步骤开始 /
+  turn 结束）名字旁落一个绿色「+1」成功标记，再停留片刻然后飘起淡出；
+  同屏最多三片，新来的把最旧的顶出去（`ui/js/tool_toasts.mjs`）。事件源是
+  sidecar 从 turn 事件流转发的 `model.tool_call.completed`（`tool_call` 事件）
+  和 `model.started`（`tools_done` 边界；ReAct 只在工具结果落账后才调模型）；
+  `speak` 除外——那是说话通道不是干活。聊天面板打开时兔兔缩到左下角，
+  冒泡跟着挪过去、上升距离压短，贴着兔兔继续冒。
 - **人设**：桌面兔兔的系统提示词来自 `lara_sdk.lara_profile.lara_prompt_modules`
   ——`system.pet`（人设与语气）和 `system.dsh`（管理 dsh 会话的规则，
   内容在 `DSH_MANAGEMENT_PROMPT`，改 dsh 相关行为只改它）。所有模型可见的提示词

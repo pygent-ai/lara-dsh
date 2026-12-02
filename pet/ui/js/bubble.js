@@ -22,7 +22,7 @@ const UNSEEN_MS_PER_CHAR = 60;
 const basename = (path) => String(path).split(/[\\/]/).pop() || String(path);
 
 export class Bubble {
-  constructor(rootEl, textEl, attachEl, closeBtn, panelBtn, dotEl, { onReveal, onUnread }) {
+  constructor(rootEl, textEl, attachEl, closeBtn, panelBtn, dotEl, { onReveal, onUnread, onHidden }) {
     this.root = rootEl;
     this.textEl = textEl;
     this.attachEl = attachEl;
@@ -37,6 +37,7 @@ export class Bubble {
     this.unseenTimer = null;
     this.onReveal = onReveal;
     this.onUnread = onUnread;
+    this.onHidden = onHidden;
     closeBtn.addEventListener("click", () => this.skip());
     panelBtn.addEventListener("click", () => this.onPanel?.());
   }
@@ -164,6 +165,7 @@ export class Bubble {
     this.holdTimer = null;
     clearTimeout(this.unseenTimer);
     this.unseenTimer = null;
+    this.onHidden?.();
   }
 
   collapseToDot() {

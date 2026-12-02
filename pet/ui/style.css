@@ -61,13 +61,14 @@ body.chat-open #input-bar {
   display: none !important;
 }
 
+/* 不限高：气泡随内容向上生长（底部锚定在兔兔头顶），超出窗口顶部的
+   部分由窗口边界裁掉——气泡内不滚动，完整历史看聊天面板 */
 #conversation-stack {
   position: absolute;
   left: 50%;
   bottom: 206px;
   transform: translateX(-50%);
   width: min(280px, calc(100% - 16px));
-  max-height: calc(100% - 214px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -78,7 +79,6 @@ body.chat-open #input-bar {
 #bubble {
   position: relative;
   width: max-content;
-  min-height: 0;
   max-width: min(100%, 272px);
   display: flex;
   flex-direction: column;
@@ -133,9 +133,6 @@ body.chat-open #input-bar {
 }
 
 #bubble-text {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   /* speak 文本可能带换行；只让文本保留换行，容器不吃标签间空白 */
   white-space: pre-wrap;
   user-select: text;
@@ -179,6 +176,96 @@ body.chat-open #input-bar {
   text-align: center;
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(30, 30, 50, 0.35);
+}
+
+/* 工具冒泡：底部锚定在兔兔脚边，新 chip 从栈底进场把旧的顶上去。生命
+   周期：进场淡入 → 工具执行期间停住转小圈圈 → 执行完换 ✓ 再停留片刻 →
+   飘起淡出（tool-toast-leave）后从 DOM 移除。上升距离用变量管，面板打开
+   时缩短（见下方 chat-open 覆盖）。 */
+#tool-toasts {
+  --toast-rise: -64px;
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+/* 面板打开：兔兔缩到左下角 96px，冒泡跟着挪过去；上升距离压短，让
+   chip 在面板下缘（bottom 104px）之下就淡完，不盖住面板内容。 */
+body.chat-open #tool-toasts {
+  --toast-rise: -36px;
+  left: 54px;
+  bottom: 12px;
+}
+
+.tool-toast {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 10px;
+  background: rgba(43, 43, 58, 0.82);
+  color: #f4f4f8;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  animation: tool-toast-enter 0.25s ease-out;
+}
+
+/* 执行中：停住不飘，转一个小圈圈表示等待 */
+.tool-toast .spin {
+  width: 9px;
+  height: 9px;
+  margin-left: 6px;
+  border: 1.5px solid rgba(244, 244, 248, 0.35);
+  border-top-color: #f4f4f8;
+  border-radius: 50%;
+  animation: tool-toast-spin 0.8s linear infinite;
+}
+
+/* 执行完：+1 成功标记落名旁，短暂停留后由 leaving 接管 */
+.tool-toast .plus {
+  margin-left: 6px;
+  color: #86e38f;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tool-toast.leaving {
+  animation: tool-toast-leave 0.9s ease-out forwards;
+}
+
+@keyframes tool-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tool-toast-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tool-toast-leave {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--toast-rise));
+  }
 }
 
 #input-bar {
