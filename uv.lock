@@ -506,7 +506,7 @@ dev = [
 requires-dist = [
     { name = "deepseek-harness-runtime-bin", specifier = "==0.2.2rc2" },
     { name = "deepseek-harness-sdk", specifier = "==0.2.2rc2" },
-    { name = "pygent-ai", extras = ["video"], specifier = "==0.6.10" },
+    { name = "pygent-ai", extras = ["video"], specifier = "==0.6.12" },
 ]
 
 [package.metadata.requires-dev]
@@ -781,7 +781,7 @@ wheels = [
 
 [[package]]
 name = "pygent-ai"
-version = "0.6.10"
+version = "0.6.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiosqlite" },
@@ -799,13 +799,13 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/39/77/a5072bb9a6d6566a9ec01511ff01ed11e4ed6594c933d3d7a0593bfea011/pygent_ai-0.6.10.tar.gz", hash = "sha256:f3d256d1b422f26cd7ef1c631f22bb55a812e47d0d7b104f874e9cd7e692edd2", size = 1435929, upload-time = "2026-11-27T08:19:44.284Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/49/43/6990e0400223617e8d9e1700df6bf1f709e80e22dcc52fb8c93f2cc01276/pygent_ai-0.6.12.tar.gz", hash = "sha256:13881ea3fbea159f84438589e3f73306590d80b540e6a017fd30f4468dbd1520", size = 1442092, upload-time = "2026-12-01T07:46:10.551Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/74/e3/f5d53ad5a9c61657c489b67bf7e4b24ba2380ee1bb0f9e07d14ff37d9417/pygent_ai-0.6.10-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:a5d7dde7cc3b7b3a51e1c770bb0b74758ea05391a2ca4b5166f9aea82823fd50", size = 2892838, upload-time = "2026-11-27T08:19:36.016Z" },
-    { url = "https://files.pythonhosted.org/packages/4a/20/a03f8ac4c419a32179dff7e8b291a458794b776fa6ded60c6dec4e162bbf/pygent_ai-0.6.10-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:d389fbe53687838b685ac0fac8ba85081a3cae890340fcbbd5f5a05f48f578f8", size = 2832100, upload-time = "2026-11-27T08:19:38.019Z" },
-    { url = "https://files.pythonhosted.org/packages/26/9f/99a52967ca7b60747804a71b58cbdf80ece06eceaedfc6450757e82f6e43/pygent_ai-0.6.10-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:910788dedd79b51cae2d3161c890f0d322fa4c0a4180e2178fdd952037e7cfbe", size = 3126625, upload-time = "2026-11-27T08:19:39.648Z" },
-    { url = "https://files.pythonhosted.org/packages/8a/12/7a697ad54e24b6efb21d4adb829e4316ed3bd2e54283c3246f019808dce3/pygent_ai-0.6.10-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:8e5aaf288853c9a5a8cb18ac244aa8991962a8c51aee6305091ee76f3e8111e3", size = 3068383, upload-time = "2026-11-27T08:19:41.185Z" },
-    { url = "https://files.pythonhosted.org/packages/56/09/b76dbf5e363be8dbb365ad779c614ca7d3cde64fbef27e02d60a51ec3d80/pygent_ai-0.6.10-cp311-abi3-win_amd64.whl", hash = "sha256:d0a38e972df870304bc125f33f805387fcedad3fa9eaa35708cfb50d70d5ad86", size = 2689449, upload-time = "2026-11-27T08:19:42.88Z" },
+    { url = "https://files.pythonhosted.org/packages/7b/aa/e0ae8c8e1d79651bc80891403f4ee1d42321682c85d1c8dd422393814e5a/pygent_ai-0.6.12-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:c8106b6d20d400269c67540fe8038a171947a0a52f350a8fb6a5e0f5a35fbc35", size = 2895673, upload-time = "2026-12-01T07:46:01.112Z" },
+    { url = "https://files.pythonhosted.org/packages/73/22/999befb280e6ad8b119b7bff9fca172780f626a4b0ab937577f012bac093/pygent_ai-0.6.12-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:33c7fe3491e347798e546c2846b15a6b92b7ede9771c7dfb6f515235a0946be5", size = 2834936, upload-time = "2026-12-01T07:46:03.058Z" },
+    { url = "https://files.pythonhosted.org/packages/76/43/1c83789a3b702129b25c36464020c3bf623433f09b4c3c0629ce87c85cc3/pygent_ai-0.6.12-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:aa45d86678ff0b8168f3efd54675cf20c3cc53fe0d8c6c087fe40ae787492730", size = 3131768, upload-time = "2026-12-01T07:46:04.747Z" },
+    { url = "https://files.pythonhosted.org/packages/59/77/58cf4267324a6ea672b85ec75e966b1a862f10c17ad0609f5c15343c6305/pygent_ai-0.6.12-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:b2fabff3d449f323b3eb7f931f6a6fc9c15ed5cfa4bf4b3e66f4b6f18b3d6fac", size = 3070431, upload-time = "2026-12-01T07:46:06.975Z" },
+    { url = "https://files.pythonhosted.org/packages/25/4f/b621b3422aab47eee121feae53889e16a196504484f6bff921521ba148d1/pygent_ai-0.6.12-cp311-abi3-win_amd64.whl", hash = "sha256:92409241668fea00b59246110a0a6435ae4477d9fc7bec78c5304db955b00db2", size = 2692295, upload-time = "2026-12-01T07:46:08.77Z" },
 ]
 
 [package.optional-dependencies]
