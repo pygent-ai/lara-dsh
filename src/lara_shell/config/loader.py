@@ -9,6 +9,10 @@ from pygent.llm import ModelConfig
 
 from pygent.agent.pygent_v1.config.validation import validate_config_mapping
 from pygent.agent.pygent_v1.core.io import non_empty_string as _non_empty
+from pygent.agent.pygent_v1.schema.models import (
+    ENVIRONMENT_OBSERVATION_ITEMS,
+    EnvironmentObservationItem,
+)
 from lara_shell import user_lara_root
 from lara_shell.credentials import load_credentials
 from pygent.agent.pygent_v1.schema import (
@@ -54,6 +58,12 @@ def load_run_config(
     config_path = user_root / USER_CONFIG_FILENAME
     file_config = _read_config(config_path if config_path.exists() else None)
     config_data = _merge_config(_default_config(), file_config)
+    environment_enabled, environment_items = _resolve_environment_observation(
+        config_data
+    )
+    # pygent validates a closed key set; the environment_observation section is
+    # lara-owned, so it is resolved before handing the mapping to pygent.
+    config_data.pop("environment_observation", None)
     validate_config_mapping(config_data)
 
     configured_max_steps = _int_config(
@@ -138,6 +148,8 @@ def load_run_config(
             _dig(config_data, "context_compression.file_read_max_chars"),
             default=5000,
         ),
+        environment_observation_enabled=environment_enabled,
+        environment_observation_items=environment_items,
         runtime_durability=RuntimeDurabilityConfig(
             **(_dig(config_data, "runtime.durability") or {})
         ),
@@ -196,6 +208,10 @@ def _default_config() -> dict[str, Any]:
             "trigger_ratio": 0.9,
             "file_read_count": 5,
             "file_read_max_chars": 5000,
+        },
+        "environment_observation": {
+            "enabled": True,
+            "items": list(ENVIRONMENT_OBSERVATION_ITEMS),
         },
         "runtime": {
             "durability": {
@@ -416,6 +432,34 @@ def _resolve_eternal_conversation(
             else float(_dig(data, "eternal_conversation.extraction_trigger_ratio"))
         ),
     )
+
+
+def _resolve_environment_observation(
+    data: dict[str, Any],
+) -> tuple[bool, list[EnvironmentObservationItem]]:
+    section = data.get("environment_observation")
+    if section is None:
+        return True, list(ENVIRONMENT_OBSERVATION_ITEMS)
+    if not isinstance(section, dict):
+        raise ValueError("environment_observation must be a mapping")
+    enabled = _bool_config(section.get("enabled"), default=True)
+    items = section.get("items")
+    if items is None:
+        return enabled, list(ENVIRONMENT_OBSERVATION_ITEMS)
+    if not isinstance(items, list):
+        raise ValueError("environment_observation.items must be a list")
+    requested = {str(item) for item in items}
+    unknown = sorted(requested - set(ENVIRONMENT_OBSERVATION_ITEMS))
+    if unknown:
+        raise ValueError(
+            "environment_observation.items contains unknown items: "
+            f"{', '.join(unknown)}; expected one of "
+            f"{', '.join(ENVIRONMENT_OBSERVATION_ITEMS)}"
+        )
+    # Canonical order matches pygent's RunConfig normalization.
+    return enabled, [
+        item for item in ENVIRONMENT_OBSERVATION_ITEMS if item in requested
+    ]
 
 
 def _resolve_cli_bash_presets(config_data: dict[str, Any]) -> list[BashCliPreset]:
