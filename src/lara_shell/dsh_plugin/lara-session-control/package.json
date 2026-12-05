@@ -20,5 +20,9 @@
   "dependencies": {
     "@deepseek-ai/schemastery": "^3.19.0"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pygent-ai/lara-dsh.git"
+  },
   "license": "Apache-2.0"
 }
